@@ -1,0 +1,41 @@
+name: Windows installer
+
+# Push a version tag (git tag v0.3.1; git push origin v0.3.1) to build EXFEM-Setup.exe
+# and publish it as a GitHub release. "Run workflow" builds it without releasing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build installer
+        shell: pwsh
+        run: ./installer/build.ps1 -Version "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EXFEM-Setup
+          path: installer/build/EXFEM-Setup.exe
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: EXFEM ${{ github.ref_name }}
+          files: installer/build/EXFEM-Setup.exe
+          generate_release_notes: true
